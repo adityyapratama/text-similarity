@@ -11,7 +11,7 @@ async def lifespan(app: FastAPI):
     load_model()
     precompute_all()
     yield
-
+# this is the main entry point for the FastAPI application. It sets up the application, including middleware and routers, and defines a root endpoint that returns a status message. The lifespan function is used to load the model and precompute data when the application starts.
 app = FastAPI(title="STS Bahasa Indonesia API", lifespan=lifespan)
 
 app.add_middleware(
