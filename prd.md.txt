@@ -1,0 +1,284 @@
+# Product Requirements Document (PRD)
+## Aplikasi Semantic Textual Similarity (STS) Bahasa Indonesia
+
+**Versi:** 1.0
+**Status:** Draft
+**Dibuat:** Juli 2025
+**Institusi:** Universitas Airlangga
+
+---
+
+## 1. Overview
+
+### 1.1 Latar Belakang
+
+Pengukuran kemiripan semantik antara dua teks merupakan salah satu task fundamental dalam Natural Language Processing (NLP). Berbeda dengan pendekatan berbasis leksikal (Jaccard, Levenshtein) yang hanya membandingkan kesamaan kata secara permukaan, *Semantic Textual Similarity* (STS) mengukur kemiripan makna sehingga dua kalimat dengan struktur berbeda namun makna serupa tetap dikenali sebagai mirip.
+
+Proyek ini mengimplementasikan STS untuk teks Bahasa Indonesia menggunakan model *Sentence-BERT* (SBERT) dengan dataset `LazarusNLP/stsb_mt_id`. Aplikasi dibangun sebagai platform full-stack (FastAPI + Next.js) yang memungkinkan pengguna mencoba prediksi kemiripan secara interaktif sekaligus melihat evaluasi performa model terhadap dataset.
+
+### 1.2 Tujuan Produk
+
+1. Menyediakan antarmuka interaktif untuk mengukur kemiripan semantik dua kalimat Bahasa Indonesia secara real-time.
+2. Menampilkan hasil evaluasi model (Pearson/Spearman) terhadap dataset `stsb_mt_id` secara transparan.
+3. Memungkinkan pengguna menelusuri (*browse*) dataset beserta perbandingan skor prediksi vs. *ground truth*.
+
+### 1.3 Non-Goals (Di Luar Scope)
+
+- Fine-tuning atau training model dari scratch — model yang digunakan adalah pre-trained off-the-shelf.
+- Autentikasi pengguna / sistem login.
+- Deployment ke production environment (scope terbatas pada development/demo lokal).
+- Dukungan bahasa selain Bahasa Indonesia.
+- Menyimpan histori prediksi pengguna ke database.
+
+---
+
+## 2. Pengguna (User Persona)
+
+### Persona 1 — Mahasiswa / Peneliti NLP
+- **Konteks:** Ingin memahami cara kerja STS dan melihat performa model secara langsung.
+- **Kebutuhan:** Bisa input kalimat sembarang dan melihat skor hasilnya beserta interpretasi; bisa melihat metrik evaluasi model.
+- **Pain point:** Tidak ingin setup environment Python hanya untuk mencoba model.
+
+### Persona 2 — Dosen / Penguji
+- **Konteks:** Menilai implementasi proyek data mining.
+- **Kebutuhan:** Melihat bukti sistem berjalan end-to-end: input → prediksi → evaluasi dataset.
+- **Pain point:** Ingin demonstrasi yang jelas dan mudah dijalankan tanpa konfigurasi rumit.
+
+---
+
+## 3. Fitur dan Functional Requirements
+
+### 3.1 Fitur 1 — Prediksi Similarity Manual (Core Feature)
+
+**Deskripsi:** Pengguna memasukkan dua kalimat Bahasa Indonesia secara manual, sistem mengembalikan skor kemiripan semantik beserta interpretasinya.
+
+**User Story:**
+> Sebagai mahasiswa, aku ingin memasukkan dua kalimat dan melihat seberapa mirip maknanya, supaya aku bisa memahami cara kerja model SBERT secara intuitif.
+
+**Acceptance Criteria:**
+- Pengguna dapat mengisi `sentence1` dan `sentence2` melalui form di halaman utama.
+- Sistem mengembalikan skor similarity dalam rentang 0–5 dalam waktu < 3 detik.
+- Skor ditampilkan dengan label interpretasi: *Tidak mirip* (0–1), *Sedikit mirip* (1–2), *Cukup mirip* (2–3), *Mirip* (3–4), *Sangat mirip* (4–5).
+- Form menampilkan pesan error jika salah satu atau kedua input kosong.
+- Form menampilkan loading state saat request sedang diproses.
+
+### 3.2 Fitur 2 — Browse Dataset
+
+**Deskripsi:** Pengguna dapat menelusuri (*browse*) dataset `stsb_mt_id` split per split (train/validation/test), melihat pasangan kalimat beserta skor *ground truth* dan skor prediksi model.
+
+**User Story:**
+> Sebagai peneliti, aku ingin melihat perbandingan skor prediksi model vs. skor asli dataset per baris, supaya aku bisa mengidentifikasi di mana model berhasil dan gagal.
+
+**Acceptance Criteria:**
+- Pengguna dapat memilih split data: `train`, `validation`, atau `test`.
+- Tabel menampilkan kolom: `No.`, `Sentence 1`, `Sentence 2`, `Ground Truth`, `Predicted`, `Selisih`.
+- Kolom `Selisih` diberi highlight warna: hijau (selisih < 0.5), kuning (0.5–1.5), merah (> 1.5).
+- Pagination tersedia dengan pilihan 10/20/50 baris per halaman.
+- Total jumlah data ditampilkan di atas tabel.
+
+### 3.3 Fitur 3 — Evaluasi Model
+
+**Deskripsi:** Pengguna dapat melihat ringkasan evaluasi performa model terhadap seluruh data test set, berupa metrik numerik dan visualisasi scatter plot.
+
+**User Story:**
+> Sebagai dosen penguji, aku ingin melihat seberapa baik model memprediksi kemiripan dibanding anotasi manusia, secara kuantitatif dan visual.
+
+**Acceptance Criteria:**
+- Halaman menampilkan nilai Pearson Correlation dan Spearman Correlation dengan penjelasan singkat masing-masing metrik.
+- Scatter plot ditampilkan dengan sumbu X = *ground truth* dan sumbu Y = *predicted score*.
+- Garis diagonal ideal (prediksi sempurna) ditampilkan sebagai referensi di scatter plot.
+- Jumlah sampel yang dievaluasi ditampilkan.
+- Evaluasi dilakukan terhadap split `test` secara default.
+
+---
+
+## 4. Non-Functional Requirements
+
+| Kategori | Requirement |
+|---|---|
+| **Performa** | Endpoint `/api/predict` merespons < 3 detik untuk satu pasang kalimat |
+| **Performa** | Endpoint `/api/dataset` dan `/api/evaluation` merespons < 1 detik (data sudah di-precompute saat startup) |
+| **Startup** | Backend boleh membutuhkan waktu hingga 60 detik saat pertama kali dijalankan (load model + precompute embedding) |
+| **Keandalan** | Backend tidak crash jika menerima input teks kosong atau karakter non-alfanumerik |
+| **Kompatibilitas** | Frontend berjalan di browser modern (Chrome, Firefox, Edge versi terbaru) |
+| **Maintainability** | Setiap modul backend memiliki tanggung jawab tunggal (single responsibility) |
+| **Konfigurasi** | Nama model dan path dataset dapat diganti via `.env` tanpa mengubah kode |
+
+---
+
+## 5. Arsitektur Teknis
+
+### 5.1 Stack
+
+| Layer | Teknologi |
+|---|---|
+| Frontend | Next.js 14+ (App Router, TypeScript) |
+| Backend | FastAPI (Python 3.10+) |
+| Model | `sentence-transformers` — `paraphrase-multilingual-MiniLM-L12-v2` |
+| Dataset | `LazarusNLP/stsb_mt_id` (CSV lokal di `backend/data/`) |
+| Visualisasi (FE) | Recharts |
+| Styling | Tailwind CSS |
+
+### 5.2 Komunikasi Frontend–Backend
+
+Frontend berkomunikasi ke backend via HTTP REST API. Tidak ada WebSocket atau GraphQL. Semua state disimpan di sisi client (React state), tidak ada session di backend.
+
+### 5.3 Pengelolaan Model & Data di Backend
+
+- Model SBERT di-load **satu kali** saat startup menggunakan FastAPI `lifespan` event.
+- Embedding untuk seluruh dataset di-precompute saat startup dan di-cache di memory.
+- Jika cache belum tersedia, dibuat saat startup; jika sudah ada di disk (`.pkl`), langsung di-load untuk mempercepat restart.
+
+---
+
+## 6. API Contract
+
+### `POST /api/predict`
+
+| | |
+|---|---|
+| **Method** | POST |
+| **URL** | `/api/predict` |
+| **Content-Type** | `application/json` |
+
+Request body:
+```json
+{
+  "sentence1": "string",
+  "sentence2": "string"
+}
+```
+
+Response:
+```json
+{
+  "similarity_score": 3.8,
+  "raw_cosine": 0.76,
+  "interpretation": "Mirip"
+}
+```
+
+Error (input kosong):
+```json
+{ "detail": "sentence1 dan sentence2 tidak boleh kosong." }
+```
+
+---
+
+### `GET /api/dataset`
+
+| | |
+|---|---|
+| **Method** | GET |
+| **URL** | `/api/dataset?split=test&page=1&limit=20` |
+
+Query params: `split` (train/validation/test), `page` (default 1), `limit` (default 20, max 50)
+
+Response:
+```json
+{
+  "data": [
+    {
+      "sentence1": "...",
+      "sentence2": "...",
+      "ground_truth": 3.8,
+      "predicted": 3.5,
+      "diff": 0.3
+    }
+  ],
+  "total": 1379,
+  "page": 1,
+  "limit": 20
+}
+```
+
+---
+
+### `GET /api/evaluation`
+
+| | |
+|---|---|
+| **Method** | GET |
+| **URL** | `/api/evaluation?split=test` |
+
+Response:
+```json
+{
+  "pearson": 0.81,
+  "spearman": 0.79,
+  "n_samples": 1379,
+  "scatter_data": [
+    { "ground_truth": 3.8, "predicted": 3.5 }
+  ]
+}
+```
+
+---
+
+## 7. Struktur Folder
+
+```
+sts-project/
+├── BLUEPRINT.md
+├── PRD.md                        ← dokumen ini
+│
+├── backend/
+│   ├── main.py
+│   ├── requirements.txt
+│   ├── .env
+│   ├── core/
+│   │   ├── config.py
+│   │   └── model.py
+│   ├── routers/
+│   │   ├── predict.py
+│   │   ├── dataset.py
+│   │   └── evaluation.py
+│   ├── services/
+│   │   ├── similarity.py
+│   │   └── data_loader.py
+│   ├── schemas/
+│   │   └── models.py
+│   └── data/
+│       ├── stsb_id_train.csv
+│       ├── stsb_id_validation.csv
+│       └── stsb_id_test.csv
+│
+└── frontend/
+    ├── package.json
+    ├── next.config.ts
+    ├── .env.local
+    ├── app/
+    │   ├── layout.tsx
+    │   ├── page.tsx
+    │   ├── dataset/page.tsx
+    │   └── evaluation/page.tsx
+    ├── components/
+    │   ├── SimilarityForm.tsx
+    │   ├── ScoreDisplay.tsx
+    │   ├── DatasetTable.tsx
+    │   └── ScatterChart.tsx
+    └── lib/
+        └── api.ts
+```
+
+---
+
+## 8. Urutan Pengembangan
+
+| Fase | Task | Estimasi |
+|---|---|---|
+| **Fase 1 — Backend Core** | Setup FastAPI, load model, endpoint `/api/predict` | 1–2 hari |
+| **Fase 2 — Backend Data** | Data loader, precompute cache, endpoint `/api/dataset` & `/api/evaluation` | 1 hari |
+| **Fase 3 — Frontend Core** | Setup Next.js, halaman `/` (form input manual) | 1 hari |
+| **Fase 4 — Frontend Data** | Halaman `/dataset` (tabel + pagination) | 1 hari |
+| **Fase 5 — Frontend Eval** | Halaman `/evaluation` (metrik + scatter plot) | 1 hari |
+| **Fase 6 — Polish** | Error handling, loading states, CORS, testing manual | 1 hari |
+
+---
+
+## 9. Open Questions
+
+- Apakah fine-tuning akan dilakukan di versi berikutnya? Jika ya, backend perlu didesain agar nama model mudah diganti via `.env`.
+- Apakah ada kebutuhan deployment ke server (bukan hanya lokal)? Jika ya, perlu pertimbangkan containerisasi (Docker Compose).
+- Apakah styling/UI perlu mengikuti template tertentu dari kampus?
+
